@@ -1039,46 +1039,246 @@
     }
 
 
-    /* ══════════════════════════════════════════════════════════════
-       TRANSACTION MODAL
-    ══════════════════════════════════════════════════════════════ */
-    function TransactionModal({ editTx, onClose, onSaved }) {
-      const isEdit = !!editTx;
-      const [form, setForm] = useState({ transactionId: editTx?.transactionId || "", senderId: editTx?.senderId || "", receiverId: editTx?.receiverId || "", amount: editTx?.amount || "", currency: editTx?.currency || "USD", status: editTx?.status || "PENDING", paymentMethod: editTx?.paymentMethod || "", ip: editTx?.ip || "", deviceId: editTx?.deviceId || "" });
-      const [loading, setLoading] = useState(false); const [error, setError] = useState(null);
-      const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
-      const submit = async () => {
-        if (!form.transactionId.trim()) { setError("Transaction ID is required."); return; }
-        if (!form.senderId.trim() || !form.receiverId.trim()) { setError("Sender and Receiver IDs are required."); return; }
-        setLoading(true); setError(null);
-        try {
-          const payload = { id: form.transactionId, ...form, amount: form.amount ? Number(form.amount) : null };
-          await apiFetch("/transactions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-          onSaved(); onClose();
-        }
-        catch (e) { setError(e.message); } finally { setLoading(false); }
-      };
-      return (
-        <Modal title={isEdit ? "Edit Transaction" : "Add New Transaction"} onClose={onClose}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 14px" }}>
-            <Fi label="Transaction ID *"><Inp value={form.transactionId} onChange={set("transactionId")} placeholder="TXN-001" disabled={isEdit} style={isEdit ? { opacity: .5, cursor: "not-allowed" } : {}} /></Fi>
-            <Fi label="Status"><Sel value={form.status} onChange={set("status")}>{STATUS_OPTS.map(s => <option key={s} value={s}>{s}</option>)}</Sel></Fi>
-            <Fi label="Sender User ID *"><Inp value={form.senderId} onChange={set("senderId")} placeholder="USR-001" /></Fi>
-            <Fi label="Receiver User ID *"><Inp value={form.receiverId} onChange={set("receiverId")} placeholder="USR-002" /></Fi>
-            <Fi label="Amount"><Inp type="number" value={form.amount} onChange={set("amount")} placeholder="1000.00" /></Fi>
-            <Fi label="Currency"><Sel value={form.currency} onChange={set("currency")}>{CURRENCY_OPTS.map(c => <option key={c} value={c}>{c}</option>)}</Sel></Fi>
-            <Fi label="Payment Method"><Inp value={form.paymentMethod} onChange={set("paymentMethod")} placeholder="CREDIT_CARD" list="pm-list" /><datalist id="pm-list">{PAYMENT_SUGGESTIONS.map(s => <option key={s} value={s} />)}</datalist></Fi>
-            <Fi label="IP Address"><Inp value={form.ip} onChange={set("ip")} placeholder="192.168.1.1" /></Fi>
-            <Fi label="Device ID"><Inp value={form.deviceId} onChange={set("deviceId")} placeholder="DEV-ABC123" /></Fi>
-          </div>
-          {error && <div style={{ background: "rgba(239,68,68,.08)", border: "1px solid rgba(239,68,68,.2)", borderRadius: 7, padding: "8px 12px", color: "#fca5a5", fontSize: 12, marginBottom: 12 }}>{error}</div>}
-          <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", paddingTop: 8 }}>
-            <button className="ghost-btn" onClick={onClose} style={{ background: "transparent", border: "1px solid rgba(99,102,241,.25)", borderRadius: 7, color: "#818cf8", padding: "9px 20px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-            <button className="ctrl-btn" onClick={submit} disabled={loading} style={{ background: loading ? "#334155" : "#4f46e5", border: "none", borderRadius: 7, color: "#fff", padding: "9px 24px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{loading ? "Saving…" : isEdit ? "Update" : "Add Transaction"}</button>
-          </div>
-        </Modal>
-      );
+   function TransactionModal({ editTx, onClose, onSaved }) {
+  const isEdit = !!editTx;
+
+  const [form, setForm] = React.useState({
+    transactionId: editTx?.transactionId || "",
+    senderId: editTx?.senderId || "",
+    receiverId: editTx?.receiverId || "",
+    amount: editTx?.amount || "",
+    currency: editTx?.currency || "USD",
+    status: editTx?.status || "PENDING",
+    paymentMethod: editTx?.paymentMethod || "",
+    ip: editTx?.ip || "",
+    deviceId: editTx?.deviceId || ""
+  });
+
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState(null);
+
+  const set = k => e =>
+    setForm(f => ({ ...f, [k]: e.target.value }));
+
+  const submit = async () => {
+    setError(null);
+
+    // Business validation
+    if (form.senderId === form.receiverId) {
+      setError("Sender and Receiver cannot be the same.");
+      return;
     }
+
+    try {
+      setLoading(true);
+
+      const payload = {
+        id: form.transactionId,
+        ...form,
+        amount: Number(form.amount)
+      };
+
+      await apiFetch("/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={isEdit ? "Edit Transaction" : "Add New Transaction"}
+      onClose={onClose}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: "0 14px"
+          }}
+        >
+          <Fi label="Transaction ID *">
+            <Inp
+              value={form.transactionId}
+              onChange={set("transactionId")}
+              placeholder="tx-001"
+              required
+              pattern="tx-\d+"
+              title="Format: tx-123"
+              disabled={isEdit}
+              style={
+                isEdit
+                  ? { opacity: 0.5, cursor: "not-allowed" }
+                  : {}
+              }
+            />
+          </Fi>
+
+          <Fi label="Status">
+            <Sel value={form.status} onChange={set("status")}>
+              {STATUS_OPTS.map(s => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Sel>
+          </Fi>
+
+          <Fi label="Sender User ID *">
+            <Inp
+              value={form.senderId}
+              onChange={set("senderId")}
+              placeholder="USR-001"
+              required
+            />
+          </Fi>
+
+          <Fi label="Receiver User ID *">
+            <Inp
+              value={form.receiverId}
+              onChange={set("receiverId")}
+              placeholder="USR-002"
+              required
+            />
+          </Fi>
+
+          <Fi label="Amount *">
+            <Inp
+              type="number"
+              value={form.amount}
+              onChange={set("amount")}
+              placeholder="1000.00"
+              required
+              min="0.01"
+              step="0.01"
+            />
+          </Fi>
+
+          <Fi label="Currency">
+            <Sel value={form.currency} onChange={set("currency")}>
+              {CURRENCY_OPTS.map(c => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Sel>
+          </Fi>
+
+          <Fi label="Payment Method">
+            <Inp
+              value={form.paymentMethod}
+              onChange={set("paymentMethod")}
+              placeholder="CREDIT_CARD"
+              list="pm-list"
+            />
+            <datalist id="pm-list">
+              {PAYMENT_SUGGESTIONS.map(s => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </Fi>
+
+          <Fi label="IP Address">
+            <Inp
+              value={form.ip}
+              onChange={set("ip")}
+              placeholder="192.168.1.1"
+              pattern="^(\d{1,3}\.){3}\d{1,3}$"
+              title="Enter a valid IPv4 address"
+            />
+          </Fi>
+
+          <Fi label="Device ID">
+            <Inp
+              value={form.deviceId}
+              onChange={set("deviceId")}
+              placeholder="DEV-ABC123"
+              maxLength={50}
+            />
+          </Fi>
+        </div>
+
+        {error && (
+          <div
+            style={{
+              background: "rgba(239,68,68,.08)",
+              border: "1px solid rgba(239,68,68,.2)",
+              borderRadius: 7,
+              padding: "8px 12px",
+              color: "#fca5a5",
+              fontSize: 12,
+              marginBottom: 12
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        <div
+          style={{
+            display: "flex",
+            gap: 10,
+            justifyContent: "flex-end",
+            paddingTop: 8
+          }}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              background: "transparent",
+              border: "1px solid rgba(99,102,241,.25)",
+              borderRadius: 7,
+              color: "#818cf8",
+              padding: "9px 20px",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer"
+            }}
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              background: loading ? "#334155" : "#4f46e5",
+              border: "none",
+              borderRadius: 7,
+              color: "#fff",
+              padding: "9px 24px",
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: "pointer"
+            }}
+          >
+            {loading
+              ? "Saving…"
+              : isEdit
+              ? "Update"
+              : "Add Transaction"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 
     /* ══════════════════════════════════════════════════════════════
        PAYMENT SUMMARY PANEL
